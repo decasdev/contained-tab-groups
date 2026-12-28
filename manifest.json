@@ -1,0 +1,7 @@
+{
+  "manifest_version": 3,
+  "name": "Contained Tab Groups",
+  "version": "0.1",
+
+  "description": "Use Firefox containers like Safari profiles, each with its own tab groups."
+}
