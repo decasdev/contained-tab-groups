@@ -1,0 +1,32 @@
+# Pushing a version tag, such as v0.1, has Mozilla sign the extension and adds
+# the file to a GitHub release. The tag must match the version in manifest.json.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches the manifest
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version manifest.json)"
+
+      - run: npx --yes web-ext@10.10.0 lint
+
+      - name: Sign
+        run: npx --yes web-ext@10.10.0 sign --channel unlisted
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+
+      - name: Publish the release
+        run: gh release create "$GITHUB_REF_NAME" web-ext-artifacts/*.xpi --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
