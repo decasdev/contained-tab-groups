@@ -7,7 +7,20 @@
     <script src="popup.js" defer></script>
   </head>
   <body>
-    <ul id="containers"></ul>
+    <main id="menu">
+      <ul id="containers" aria-label="Containers"></ul>
+      <section id="group-section" hidden>
+        <ul id="groups" aria-label="Tab groups"></ul>
+        <button id="new-group" class="item" type="button">
+          <span class="icon plus"></span>
+          <span class="name">New group</span>
+        </button>
+        <form id="new-group-form" hidden>
+          <input id="new-group-name" type="text" placeholder="Group name" aria-label="Group name" maxlength="50" required>
+        </form>
+        <div id="ungrouped"></div>
+      </section>
+    </main>
     <p id="message" hidden></p>
   </body>
 </html>

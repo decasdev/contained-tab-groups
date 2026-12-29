@@ -19,10 +19,10 @@
     }
   },
 
-  "permissions": ["contextualIdentities", "cookies", "sessions", "storage", "tabs"],
+  "permissions": ["contextualIdentities", "cookies", "sessions", "storage", "tabHide", "tabs"],
 
   "background": {
-    "scripts": ["background.js"]
+    "scripts": ["background.js", "groups.js", "saved.js"]
   },
 
   "action": {

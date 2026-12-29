@@ -20,14 +20,21 @@ function setContainer(windowId, container) {
   return browser.sessions.setWindowValue(windowId, "container", container);
 }
 
-async function findLastUsedWindow(container) {
+async function getWindows(container) {
   const windows = await browser.windows.getAll({ windowTypes: ["normal"] });
+  const found = [];
+  for (const { id, incognito } of windows) {
+    if (!incognito && (await getContainer(id)) === container) {
+      found.push(id);
+    }
+  }
+  return found;
+}
+
+async function findLastUsedWindow(container) {
   let found = null;
   let latest = -1;
-  for (const { id, incognito } of windows) {
-    if (incognito || (await getContainer(id)) !== container) {
-      continue;
-    }
+  for (const id of await getWindows(container)) {
     const focusedAt = (await browser.sessions.getWindowValue(id, "focusedAt")) ?? 0;
     if (focusedAt > latest) {
       found = id;
@@ -44,14 +51,13 @@ async function openContainer(container) {
     return;
   }
   // Without a URL, Firefox opens the homepage, and fails if its address is
-  // incomplete. So start blank, then swap in a regular new tab.
+  // incomplete. So start blank, then fill the window.
   const created = await browser.windows.create({
     cookieStoreId: container,
     url: "about:blank",
   });
   await setContainer(created.id, container);
-  await browser.tabs.create({ cookieStoreId: container, windowId: created.id });
-  await browser.tabs.remove(created.tabs[0].id);
+  await fillWindow(created.id, container);
   await browser.storage.local.set({ lastContainer: container });
 }
 
@@ -103,7 +109,12 @@ async function adoptWindow({ id, type, incognito }) {
   const { lastContainer } = await browser.storage.local.get("lastContainer");
   const isBlank = tabs.every((tab) => BLANK_PAGES.includes(tab.url));
   if (isBlank && lastContainer && (await exists(lastContainer))) {
+    const isOpen = (await findLastUsedWindow(lastContainer)) !== null;
     await setContainer(id, lastContainer);
+    if (!isOpen && (await getSaved(lastContainer)).savedAt) {
+      await fillWindow(id, lastContainer);
+      return;
+    }
     for (const tab of await browser.tabs.query({ windowId: id })) {
       await moveIntoContainer(tab);
     }
@@ -112,7 +123,7 @@ async function adoptWindow({ id, type, incognito }) {
 
 browser.runtime.onMessage.addListener((message) => {
   if (message.type === "openContainer") {
-    return openContainer(message.container);
+    return enqueue(() => openContainer(message.container));
   }
 });
 
@@ -123,7 +134,7 @@ browser.tabs.onUpdated.addListener(
   { properties: ["url"] },
 );
 
-browser.windows.onCreated.addListener(adoptWindow);
+browser.windows.onCreated.addListener((window) => enqueue(() => adoptWindow(window)));
 
 browser.windows.onFocusChanged.addListener(async (windowId) => {
   if (windowId === browser.windows.WINDOW_ID_NONE) {
@@ -136,7 +147,10 @@ browser.windows.onFocusChanged.addListener(async (windowId) => {
   }
 });
 
-browser.runtime.onStartup.addListener(async () => {
-  const windows = await browser.windows.getAll({ windowTypes: ["normal"] });
-  await Promise.all(windows.map(adoptWindow));
-});
+browser.runtime.onStartup.addListener(() =>
+  enqueue(async () => {
+    for (const window of await browser.windows.getAll({ windowTypes: ["normal"] })) {
+      await adoptWindow(window);
+    }
+  }),
+);
